@@ -19,12 +19,14 @@ test("reads every command", () => {
   });
   expect(parse(["type", "--seen", "Notes", "--", "-5 degrees"])).toEqual({ do: "type", text: "-5 degrees", seen: "Notes" });
   expect(parse(["home"])).toEqual({ do: "home" });
+  expect(parse(["tap-text", "Send", "--seen", "Rosa"])).toEqual({ do: "tap-text", label: "Send", seen: "Rosa" });
 });
 
 test("anything unclear is an error, and the phone isn't touched", async () => {
   const bad = [
     [], ["launch", "Notes"], ["tap", "0.5", "0.5"], ["tap", "0.5", "--seen", "Notes"], ["tap", "x", "0.5", "--seen", "Notes"],
-    ["tap", "", "0.5", "--seen", "Notes"], ["tap-text", "All", "Notes"], ["tap-text", "Notes", "--seen", "Maps"],
+    ["tap", "", "0.5", "--seen", "Notes"], ["tap-text", "All", "Notes"], ["screen", "--seen", "Maps"],
+    ["constructor"],
     ["type", "hi"], ["type", "two", "words", "--seen", "Notes"], ["home", "now"], ["home", "--force"],
   ];
   for (const args of bad) {

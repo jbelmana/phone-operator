@@ -33,6 +33,7 @@ export class FakePhone implements Phone {
   done: string[] = [];
   entries: Record<string, unknown>[] = [];
   held = false;
+  focused = 0;
   isStopped = false;
   place: Window = { id: 7, x: 100, y: 50, width: 300, height: 600, front: true };
   /** Called after each read of the screen, so a test can change things behind our back. */
@@ -49,7 +50,9 @@ export class FakePhone implements Phone {
     this.held = true;
     return () => void (this.held = false);
   }
-  async focus() {}
+  async focus() {
+    this.focused++;
+  }
   async window() {
     return { ...this.place };
   }
@@ -61,8 +64,8 @@ export class FakePhone implements Phone {
   async click(at: Spot) {
     this.done.push(`click ${at.x},${at.y}`);
     const hit = SCREENS[this.screen]!.find((line) => {
-      const x = this.place.x + line.x * this.place.width;
-      const y = this.place.y + line.y * this.place.height;
+      const x = this.place.x + line.x * (this.place.width - 1);
+      const y = this.place.y + line.y * (this.place.height - 1);
       return Math.abs(x - at.x) <= 1 && Math.abs(y - at.y) <= 1;
     });
     this.screen = (hit && LEADS_TO[hit.text]) ?? this.screen;

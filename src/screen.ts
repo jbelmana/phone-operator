@@ -7,9 +7,8 @@ export interface Line {
   y: number;
 }
 
-/** Screens the mirror shows when the phone can't be worked from the Mac. */
+/** What the mirror shows while someone is using the phone. */
 const IN_USE = ["iphone in use", "camera in use"];
-const IN_USE_WHOLE_LINE = ["connect"];
 
 const clean = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -32,12 +31,8 @@ export function isFraction(n: unknown): n is number {
 
 /** The "in use" message on screen, if there is one. */
 export function inUse(lines: Line[]): string | null {
-  const seen = lines.map((line) => clean(line.text));
-  return (
-    IN_USE.find((phrase) => seen.some((text) => text.includes(phrase))) ??
-    IN_USE_WHOLE_LINE.find((phrase) => seen.includes(phrase)) ??
-    null
-  );
+  const everything = clean(lines.map((line) => line.text).join(" ")); // the message can be split over lines
+  return IN_USE.find((phrase) => everything.includes(phrase)) ?? null;
 }
 
 /** Is this label on screen as whole words? "Note" is not found in "Notes". */

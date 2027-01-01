@@ -7,13 +7,17 @@ export interface Spot {
   y: number;
 }
 
-/** `seen` is a label from the screen the agent was looking at when it decided. */
+/**
+ * `seen` is a label from the screen the agent was looking at when it decided.
+ * Tapping a label already checks that label, and home is the way out of any screen,
+ * so those two can go without.
+ */
 export type Action =
-  | { do: "tap-text"; label: string }
+  | { do: "tap-text"; label: string; seen?: string }
   | { do: "tap"; at: Spot; seen: string }
   | { do: "swipe"; from: Spot; to: Spot; seen: string }
   | { do: "type"; text: string; seen: string }
-  | { do: "home" };
+  | { do: "home"; seen?: string };
 
 export type Step =
   | { do: "click"; at: Spot }
@@ -30,16 +34,15 @@ const onScreen = (spot: Spot) => isFraction(spot.x) && isFraction(spot.y);
 
 /** Problems we can see without looking at the phone. */
 export function problemWith(action: Action): string | null {
-  if (action.do === "home") return null;
-  if (action.do === "tap-text") return action.label.trim() ? null : "no label given";
-  if ((action.seen.match(/[\p{L}\p{N}]/gu) ?? []).length < 2) {
+  if (action.seen !== undefined && (action.seen.match(/[\p{L}\p{N}]/gu) ?? []).length < 2) {
     return "--seen needs a label with at least two letters or digits";
   }
+  if (action.do === "home") return null;
+  if (action.do === "tap-text") return action.label.trim() ? null : "no label given";
   if (action.do === "tap") return onScreen(action.at) ? null : "the spot is outside the screen";
   if (action.do === "swipe") {
     return onScreen(action.from) && onScreen(action.to) ? null : "the swipe leaves the screen";
   }
-  if (!action.text) return "nothing to type";
   if (action.text.length > MAX_TEXT) return `text is over ${MAX_TEXT} characters`;
   // A line break is the Return key, which sends the message in most chat apps.
   // macOS also types the wrong letter for most characters outside this range.
@@ -52,6 +55,9 @@ export function decide(lines: Line[], action: Action): Decision {
   if (lines.length === 0) return refuse("can't read anything on the screen", true);
   const busy = inUse(lines);
   if (busy) return refuse(`the phone says "${busy}"`);
+  if (action.seen !== undefined && !shows(lines, action.seen)) {
+    return refuse(`the screen has changed, "${action.seen}" is gone`, true);
+  }
 
   if (action.do === "home") return { ok: true, step: { do: "home" } };
   if (action.do === "tap-text") {
@@ -60,16 +66,13 @@ export function decide(lines: Line[], action: Action): Decision {
     if (found.length > 1) return refuse(`"${action.label}" is on the screen ${found.length} times`);
     return { ok: true, step: { do: "click", at: { x: found[0]!.x, y: found[0]!.y } } };
   }
-  if (!shows(lines, action.seen)) {
-    return refuse(`the screen has changed, "${action.seen}" is gone`, true);
-  }
   if (action.do === "tap") return { ok: true, step: { do: "click", at: action.at } };
   if (action.do === "swipe") return { ok: true, step: { do: "drag", from: action.from, to: action.to } };
   return { ok: true, step: { do: "type", text: action.text } };
 }
 
 /** For the log: what was asked, with typed text reduced to its length. */
-export function describe(action: Action): Record<string, unknown> {
+export function forLog(action: Action): Record<string, unknown> {
   if (action.do !== "type") return { ...action };
   return { do: "type", characters: action.text.length, seen: action.seen };
 }

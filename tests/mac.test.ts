@@ -1,9 +1,11 @@
 // The parts of the real phone that can be tested without one.
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appendLog, clickArg, helper, holdPort, isStopped, run } from "../src/mac.ts";
+import { appendLog, clickArg, helper, holdPort, isStopped, macPhone, parseWindow, runCommand as run } from "../src/mac.ts";
+import { main } from "../src/cli.ts";
+import { act } from "../src/operator.ts";
 import { named, parseLines } from "../src/screen.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "phone-operator-test-"));
@@ -23,15 +25,88 @@ test("only one process can hold the phone, and a crash lets go of it", async () 
   const code = `import { holdPort } from ${JSON.stringify(join(import.meta.dir, "../src/mac.ts"))};
     console.log(holdPort(${port}) ? "held" : "busy"); await Bun.sleep(60_000);`;
   const other = Bun.spawn(["bun", "-e", code], { stdout: "pipe" });
-  const first = await other.stdout.getReader().read();
-  expect(new TextDecoder().decode(first.value)).toBe("held\n");
-  expect(holdPort(port)).toBeNull();
-  other.kill("SIGKILL");
-  await other.exited;
+  try {
+    const first = await other.stdout.getReader().read();
+    expect(new TextDecoder().decode(first.value)).toBe("held\n");
+    expect(holdPort(port)).toBeNull();
+  } finally {
+    other.kill("SIGKILL");
+    await other.exited;
+  }
   const release = holdPort(port);
   expect(release).not.toBeNull();
   expect(holdPort(port)).toBeNull();
   release!();
+  const again = holdPort(port);
+  expect(again).not.toBeNull();
+  again!();
+});
+
+describe("the commands the real phone would run", () => {
+  const keys = join(import.meta.dir, "../scripts/keys.applescript");
+
+  /** The mirror window is open and shows "Notes". Commands are kept instead of run. */
+  function pretendMac(window: object | null = { id: 42, x: 10, y: 20, width: 101, height: 201, front: true }) {
+    const commands: string[][] = [];
+    const run = async (command: string[]) => {
+      commands.push(command);
+      if (command[1] === "window" && !window) throw new Error("iPhone Mirroring isn't open");
+      if (command[1] === "window") return JSON.stringify(window);
+      return command[1] === "read" ? '[{"text":"Notes","x":0.5,"y":0.5}]' : "";
+    };
+    const own = mkdtempSync(join(folder, "mac-"));
+    const files = { stopFile: join(own, "STOP"), logFile: join(own, "log.jsonl") };
+    return { phone: macPhone({ run, port: 47633, ...files }), commands, ...files };
+  }
+
+  test("each action, after the app is brought to the front and its own window is read", async () => {
+    const spot = { x: 0.5, y: 0.5 };
+    const cases = [
+      [{ do: "tap-text", label: "Notes" }, ["cliclick", "c:60,120"]],
+      [{ do: "swipe", from: spot, to: { x: 0.5, y: 0 }, seen: "Notes" }, ["cliclick", "dd:60,120", "w:40", "du:60,20"]],
+      [{ do: "type", text: 'say "hi" & return', seen: "Notes" }, ["osascript", keys, "iPhone Mirroring", "type", 'say "hi" & return']],
+      [{ do: "home" }, ["osascript", keys, "iPhone Mirroring", "home"]],
+    ] as const;
+    for (const [action, last] of cases) {
+      const { phone, commands, logFile } = pretendMac();
+      expect(await act(phone, action)).toEqual({ ok: true });
+      expect(commands.at(-1)).toEqual([...last]);
+      const before = commands.slice(0, -1);
+      expect(before).toContainEqual(["osascript", "-e", 'tell application "iPhone Mirroring" to activate']);
+      const captures = before.filter(([program]) => program === "screencapture");
+      expect(captures).toHaveLength(1);
+      expect(captures[0]).toContain("-l42");
+      expect(readFileSync(logFile, "utf8").trim().split("\n")).toHaveLength(2);
+    }
+  }, 20_000);
+
+  test("the app isn't open: nothing else is run, so it isn't opened either", async () => {
+    const { phone, commands } = pretendMac(null);
+    await expect(act(phone, { do: "home" })).rejects.toThrow("isn't open");
+    expect(commands.filter(([, what]) => what !== "window" && what !== "swiftc")).toEqual([]);
+  });
+
+  test("the stop command makes the file that stops it", async () => {
+    const { phone, commands, stopFile } = pretendMac();
+    const quiet = spyOn(console, "log").mockImplementation(() => {});
+    expect(await main(["stop"], phone, stopFile)).toBe(0);
+    quiet.mockRestore();
+    expect(await act(phone, { do: "home" })).toEqual({ ok: false, reason: "stopped" });
+    expect(commands).toEqual([]);
+  });
+
+  test("another process has the phone", async () => {
+    const { phone, commands } = pretendMac();
+    const release = holdPort(47633)!;
+    expect(await act(phone, { do: "home" })).toEqual({ ok: false, reason: "another action is running" });
+    release();
+    expect(commands).toEqual([]);
+  });
+
+  test("a window answer with a number missing is an error", () => {
+    expect(() => parseWindow('{"id":1,"x":0,"y":0,"width":300,"front":true}')).toThrow();
+    expect(parseWindow('{"id":1,"x":0,"y":0,"width":3,"height":6}').front).toBe(false);
+  });
 });
 
 test("a screen to the left of the main one gets real coordinates, not a move", () => {
@@ -56,7 +131,7 @@ test("a command that fails or hangs is an error", async () => {
 
 describe.skipIf(process.platform !== "darwin")("on a Mac", () => {
   test("reads the labels in a picture of a screen", async () => {
-    const lines = parseLines(await helper("read", join(import.meta.dir, "screen.png")));
+    const lines = parseLines(await helper(["read", join(import.meta.dir, "screen.png")]));
     const edit = named(lines, "Edit");
     expect(edit).toHaveLength(1);
     expect(edit[0]!.x).toBeCloseTo(0.89, 1);
@@ -65,7 +140,7 @@ describe.skipIf(process.platform !== "darwin")("on a Mac", () => {
   }, 120_000);
 
   test("a picture it can't open and an app that isn't open are errors, not blank screens", async () => {
-    await expect(helper("read", join(folder, "missing.png"))).rejects.toThrow("can't open the picture");
-    await expect(helper("window", "No Such App")).rejects.toThrow("No Such App isn't open");
+    await expect(helper(["read", join(folder, "missing.png")])).rejects.toThrow("can't open the picture");
+    await expect(helper(["window", "No Such App"])).rejects.toThrow("No Such App isn't open");
   }, 120_000);
 });

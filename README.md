@@ -1,10 +1,10 @@
 # phone-operator
 
-This lets an AI agent work an iPhone through the iPhone Mirroring app on a Mac. The agent reads the screen, picks one action, and runs a command such as `tap-text "Notes"`. Before anything is touched, the program reads the screen again. If it isn't the screen the agent was looking at, the action is refused.
+This lets an AI agent work an iPhone through the iPhone Mirroring app on a Mac. The agent reads the screen, picks one action, and runs a command such as `tap-text "Notes"`. Before anything is touched, the program reads the screen again. If the label the agent was going by is gone, the action is refused.
 
 I pulled it out of a private project of mine that works my own iPhone. In June 2026 one of its taps landed in an open chat, because the screen had changed after the AI looked at it. That's why the second look is there. The code here was rewritten so other people can read it. Built with Claude Code.
 
-**This version has not been run on a real phone yet.** The private one has. Here the checks are tested on a pretend phone, and the Mac parts (finding a window, reading its text, the lock, the stop file) are tested on a Mac. Sending the actual taps and keys isn't tested.
+**This version has not been run on a real phone yet.** The private one has. The tests use a pretend phone, and check which Mac commands would run without running them. Only the text reader, the lock, the log and the stop file are tested for real. Capturing the window, checking which app is in front, and sending taps and keys are not.
 
 ## Run it
 
@@ -15,7 +15,7 @@ bun install
 bun demo
 ```
 
-It opens a note and types into it, then things start going wrong:
+It opens a note and types into it, then things start going wrong. Part of what it prints:
 
 ```
 Type into it
@@ -33,7 +33,7 @@ Stop is hit while the agent is reading the screen
 
 The tests run with `bun run test`.
 
-For a real phone you need a Mac with iPhone Mirroring set up and open, the Xcode command line tools, and [cliclick](https://github.com/BlueM/cliclick). macOS will ask for the Accessibility, Screen Recording and Automation permissions. An agent that can run commands can follow [SKILL.md](SKILL.md).
+For a real phone you need a Mac with iPhone Mirroring set up and open, the Xcode command line tools, and [cliclick](https://github.com/BlueM/cliclick). macOS will ask for the Accessibility, Screen Recording and Automation permissions. An agent that can run commands can follow [SKILL.md](SKILL.md). If the agent runs its commands in a sandbox, these have to run outside it.
 
 ```
 bun phone screen
@@ -52,7 +52,7 @@ Every action goes through one function, `act` in [operator.ts](src/operator.ts):
 1. Is the stop file there? `bun phone stop` creates it, and nothing works until you delete it.
 2. Is another action running? An agent can run two commands at once, and the second would be acting on a screen the first is about to change.
 3. Read the text in the mirror window. Nothing readable, or an "iPhone in Use" message, means no.
-4. Is the label still there? `--seen` is a label from the screen the agent decided on. For `tap-text` it's the thing being tapped, and there has to be exactly one. The text reader sometimes misses a small label, so it looks twice before refusing.
+4. Is the label still there? `--seen` is a label from the screen the agent decided on. For `tap-text` the thing being tapped is checked too, and there has to be exactly one. `home` can go without a label, because it's the way out of any screen. The text reader sometimes misses a small label, so it looks twice before refusing.
 5. Is the window still in the same place, and in front? Was stop hit in the meantime?
 6. Write to the log, then act. If the log can't be written, nothing happens. Typed text is logged only as a length, but labels are logged as they are.
 
@@ -60,7 +60,7 @@ The rules for steps 3 and 4 are plain functions in [actions.ts](src/actions.ts).
 
 ## What I changed from the private one
 
-- It could press home, open an app, or send a key or a raw tap without checking the screen. Here there is no unchecked action.
+- It could press home, open an app, or send a key or a raw tap without checking the screen. Here every action goes through the steps above. `home` still works without a label.
 - It opened apps by typing the name into search and pressing Return. If search didn't open, both went into whatever did have the cursor. Here the agent goes home and taps the icon.
 - It took a picture of that part of the Mac's screen, so it could read text from a window behind the phone. Once it tapped the app behind. This one captures the mirror window by itself.
 - If the text reader failed, the screen looked blank, and a blank screen was allowed. Now it's refused.
@@ -68,13 +68,14 @@ The rules for steps 3 and 4 are plain functions in [actions.ts](src/actions.ts).
 
 ## What it does not do
 
-- There is still a gap. Reading the screen takes about half a second on my Mac, and the phone can change between that picture and the tap.
+- There is still a gap. Reading the text in the picture takes up to half a second on my Mac, and the phone can change between that picture and the tap.
 - It checks that a label is there, not that the screen is the right one. "Done" is on a lot of screens, so the agent has to pick a good label.
 - It doesn't judge the action. If the agent decides to tap "Delete" and that label is on the screen, it gets tapped.
-- It can't stop an agent that goes around it. An agent with a shell can delete the stop file or move the mouse itself. This catches mistakes, not bad intent.
+- It can't stop an agent that goes around it. An agent with a shell can delete the stop file or move the mouse itself. It is only there for mistakes.
 - Text on the phone can try to trick the agent. SKILL.md tells it not to listen, and nothing enforces that.
-- A notification that pops up over the mirror window can take the tap.
-- It only types plain English keyboard characters, and it only knows the "in use" messages in English.
+- It looks at the mirror window alone, so it can't see a notification or panel floating over it. That would take the tap.
+- Every command brings the mirror to the front, even one that ends up refused. If you are typing in another app at that moment, the keys go to the phone.
+- It only types plain English keyboard characters, and it only knows the "in use" messages in English. A chat that contains the words "iPhone in use" is refused too.
 
 ## Licence
 

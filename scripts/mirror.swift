@@ -1,6 +1,6 @@
 // mirror window <app>   where the app's window is, and whether the app is in front
 // mirror read <picture> the lines of text in a picture, with their centres from 0 to 1
-// Both print JSON. Both exit with an error rather than print an empty answer.
+// Both print JSON, and exit with an error if they can't give an answer. A picture with no text gives [].
 import AppKit
 import Vision
 

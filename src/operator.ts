@@ -1,5 +1,5 @@
 // The one path to the phone. Every action goes through `act`.
-import { decide, describe, problemWith, type Action, type Spot, type Step } from "./actions.ts";
+import { decide, forLog, problemWith, type Action, type Spot, type Step } from "./actions.ts";
 import type { Line } from "./screen.ts";
 
 /** The mirror window on the Mac. `front` means keys typed now would go to it. */
@@ -35,7 +35,7 @@ const BETWEEN_LOOKS_MS = 300;
 const SETTLE_MS = 600; // let the screen finish moving before anyone reads it again
 
 export async function act(phone: Phone, action: Action): Promise<Result> {
-  const asked = describe(action);
+  const asked = forLog(action);
   const refuse = (reason: string): Result => {
     phone.log({ ...asked, result: "refused", reason });
     return { ok: false, reason };
@@ -81,8 +81,8 @@ export async function act(phone: Phone, action: Action): Promise<Result> {
 
 function perform(phone: Phone, step: Step, window: Window): Promise<void> {
   const place = (spot: Spot): Spot => ({
-    x: Math.round(window.x + spot.x * window.width),
-    y: Math.round(window.y + spot.y * window.height),
+    x: Math.round(window.x + spot.x * (window.width - 1)), // 1 is the last pixel, not the one after it
+    y: Math.round(window.y + spot.y * (window.height - 1)),
   });
   if (step.do === "click") return phone.click(place(step.at));
   if (step.do === "drag") return phone.drag(place(step.from), place(step.to));
