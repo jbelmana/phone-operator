@@ -1,0 +1,17 @@
+{
+  "name": "phone-operator",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "phone": "bun src/cli.ts",
+    "demo": "bun scripts/demo.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.14",
+    "typescript": "^5.5.0"
+  }
+}
