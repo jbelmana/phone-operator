@@ -126,10 +126,12 @@ test("a screen to the left of the main one gets real coordinates, not a move", (
 
 test("the log is added to, and only you can read it", () => {
   const file = join(folder, "log", "actions.jsonl");
-  appendLog({ do: "home", result: "starting" }, file);
+  appendLog({ do: "tap", at: { x: 0.5, y: 0.5 }, result: "starting" }, file);
   appendLog({ do: "home", result: "done" }, file);
   const entries = readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line));
   expect(entries.map((entry) => entry.result)).toEqual(["starting", "done"]);
+  expect(entries[0].at).toEqual({ x: 0.5, y: 0.5 });
+  for (const entry of entries) expect(Date.parse(entry.time)).toBeGreaterThan(0);
   expect(statSync(file).mode & 0o077).toBe(0);
 });
 

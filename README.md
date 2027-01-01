@@ -10,14 +10,15 @@ I pulled it out of a private project of mine that works my own iPhone. In June 2
 
 <img src="docs/calculator.png" alt="Calculator on the phone showing 12+30 and 42" width="200" align="right">
 
-I ran it on my iPhone once, on 1 January 2027, with Claude Code choosing the commands. It went to the home screen, swiped to the App Library, opened Calculator, typed `12+30`, tapped `=` and went home. A tap meant for the earlier screen was refused.
+I ran it on my iPhone once, on 1 January 2027, with Claude Code choosing the commands. It went to the home screen, swiped to the App Library, opened Calculator, did a sum by tapping the keys, typed `12+30`, tapped `=` and went home. A tap meant for the earlier screen was refused.
 
-That run also showed two things the tests had missed:
+That run also showed three things the tests had missed:
 
 - The script that sends keys had a bug, so `home` and `type` didn't work at all. It's fixed.
+- Taps were logged without the time. Also fixed.
 - Two taps on the App Library search box did nothing, though they were reported as done. "done" means the tap was sent, not that the phone did anything with it. That's why the agent reads the screen after every action. I don't know yet why that box ignores them.
 
-The phone being in use, the stop file, and a Mac screen to the left of the main one haven't been tried on the real thing. The tests cover them with a pretend phone.
+Of the refusals, only the missing label has come up on the real thing. The others, and a Mac screen to the left of the main one, haven't been tried there. The tests cover them with a pretend phone.
 
 <br clear="right">
 
@@ -91,7 +92,7 @@ The rules for steps 3 and 4 are plain functions in [actions.ts](src/actions.ts).
 - It looks at the mirror window alone, so it can't see a notification or panel floating over it. That would take the tap.
 - Every command that looks at the screen brings the mirror to the front first, even if it is then refused. If you are typing in another app at that moment, the keys go to the phone.
 - A screen with no text, such as a full-screen photo, refuses everything, even `home`.
-- It only types plain English keyboard characters, and it only knows the "in use" and "unlock" messages in English. A chat that contains the words "iPhone in use" is refused too.
+- It only types plain English keyboard characters, and it only knows the "in use" and "unlock" messages in English. A page or chat that happens to contain "iPhone in use" or "unlock your iPhone" is refused too.
 
 ## Licence
 

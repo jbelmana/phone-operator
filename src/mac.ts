@@ -53,7 +53,7 @@ export function clickArg(command: string, at: Spot): string {
 
 export function appendLog(entry: Record<string, unknown>, file = LOG_FILE): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n", { mode: 0o600 });
+  appendFileSync(file, JSON.stringify({ time: new Date().toISOString(), ...entry }) + "\n", { mode: 0o600 });
 }
 
 /** The Swift helper, compiled on first use and again when its source changes. */

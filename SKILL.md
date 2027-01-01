@@ -18,7 +18,9 @@ When an action is refused:
 - "another app is in front" or "the mirror window moved": the person is using the Mac. Wait, or ask them. Every try takes the front window away from them, so don't loop.
 - "another action is running": run one command at a time.
 - "can't read anything on the screen": the phone may be locked or showing a picture or video. Tell the person if it stays that way.
-- "on the screen" two or more "times": use `tap` with the position from `screen`.
+- the label "is on the screen" more than once: use `tap` with the position from `screen`.
+
+If the screen only offers "Connect", the phone isn't connected. Tell the person instead of tapping it.
 
 If an error says iPhone Mirroring isn't open or has several windows, tell the person. Don't open it yourself.
 
