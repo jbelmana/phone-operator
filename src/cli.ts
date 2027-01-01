@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import type { Action } from "./actions.ts";
 import { macPhone, STOP_FILE } from "./mac.ts";
 import { act, type Phone } from "./operator.ts";
-import { inUse } from "./screen.ts";
+import { unavailable } from "./screen.ts";
 
 export const USAGE = `usage:
   bun phone screen                              list the text on the phone and where it is
@@ -72,8 +72,9 @@ async function showScreen(phone: Phone): Promise<number> {
   await phone.focus();
   const lines = await phone.read(await phone.window());
   for (const line of lines) console.log(`${line.x.toFixed(3)} ${line.y.toFixed(3)} ${JSON.stringify(line.text)}`);
-  const busy = inUse(lines);
-  if (busy) console.log(`the phone says "${busy}", so every action will be refused`);
+  if (lines.length === 0) console.log("(no text on the screen)");
+  const message = unavailable(lines);
+  if (message) console.log(`the phone says "${message}", so every action will be refused`);
   return 0;
 }
 

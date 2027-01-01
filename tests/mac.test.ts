@@ -1,8 +1,8 @@
 // The parts of the real phone that can be tested without one.
 import { afterAll, describe, expect, spyOn, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { appendLog, clickArg, helper, holdPort, isStopped, macPhone, parseWindow, runCommand as run } from "../src/mac.ts";
 import { main } from "../src/cli.ts";
 import { act } from "../src/operator.ts";
@@ -71,14 +71,24 @@ describe("the commands the real phone would run", () => {
       const { phone, commands, logFile } = pretendMac();
       expect(await act(phone, action)).toEqual({ ok: true });
       expect(commands.at(-1)).toEqual([...last]);
-      const before = commands.slice(0, -1);
-      expect(before).toContainEqual(["osascript", "-e", 'tell application "iPhone Mirroring" to activate']);
-      const captures = before.filter(([program]) => program === "screencapture");
-      expect(captures).toHaveLength(1);
-      expect(captures[0]).toContain("-l42");
+      const activate = commands.findIndex(([, flag]) => flag === "-e");
+      expect(commands[activate]).toEqual(["osascript", "-e", 'tell application "iPhone Mirroring" to activate']);
+      const captures = commands.filter(([program]) => program === "screencapture");
+      const picture = captures[0]!.at(-1)!;
+      expect(captures).toEqual([["screencapture", "-x", "-o", "-l42", picture]]);
+      expect(commands.indexOf(captures[0]!)).toBeGreaterThan(activate);
+      expect(existsSync(dirname(picture))).toBe(false); // no pictures of the phone left behind
       expect(readFileSync(logFile, "utf8").trim().split("\n")).toHaveLength(2);
     }
   }, 20_000);
+
+  test("a window on a screen to the left", async () => {
+    const { phone, commands } = pretendMac({ id: 42, x: -1280, y: 20, width: 101, height: 201, front: true });
+    await act(phone, { do: "swipe", from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, seen: "Notes" });
+    expect(commands.at(-1)).toEqual(["cliclick", "dd:=-1280,20", "w:40", "du:=-1180,220"]);
+    await act(phone, { do: "tap-text", label: "Notes" });
+    expect(commands.at(-1)).toEqual(["cliclick", "c:=-1230,120"]);
+  });
 
   test("the app isn't open: nothing else is run, so it isn't opened either", async () => {
     const { phone, commands } = pretendMac(null);

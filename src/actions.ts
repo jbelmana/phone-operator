@@ -1,6 +1,6 @@
 // The actions an agent can ask for, and the decision to allow or refuse each one.
 // Everything here is plain data in, plain data out.
-import { inUse, isFraction, named, shows, type Line } from "./screen.ts";
+import { isFraction, named, shows, unavailable, type Line } from "./screen.ts";
 
 export interface Spot {
   x: number;
@@ -9,7 +9,7 @@ export interface Spot {
 
 /**
  * `seen` is a label from the screen the agent was looking at when it decided.
- * Tapping a label already checks that label, and home is the way out of any screen,
+ * Tapping a label already checks that label, and home is the way out of most screens,
  * so those two can go without.
  */
 export type Action =
@@ -53,8 +53,8 @@ export function problemWith(action: Action): string | null {
 /** Given what is on the phone right now, what exactly do we do? */
 export function decide(lines: Line[], action: Action): Decision {
   if (lines.length === 0) return refuse("can't read anything on the screen", true);
-  const busy = inUse(lines);
-  if (busy) return refuse(`the phone says "${busy}"`);
+  const message = unavailable(lines);
+  if (message) return refuse(`the phone says "${message}"`);
   if (action.seen !== undefined && !shows(lines, action.seen)) {
     return refuse(`the screen has changed, "${action.seen}" is gone`, true);
   }

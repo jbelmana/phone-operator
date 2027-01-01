@@ -19,6 +19,7 @@ test("reads every command", () => {
   });
   expect(parse(["type", "--seen", "Notes", "--", "-5 degrees"])).toEqual({ do: "type", text: "-5 degrees", seen: "Notes" });
   expect(parse(["home"])).toEqual({ do: "home" });
+  expect(parse(["home", "--seen", "Notes"])).toEqual({ do: "home", seen: "Notes" });
   expect(parse(["tap-text", "Send", "--seen", "Rosa"])).toEqual({ do: "tap-text", label: "Send", seen: "Rosa" });
 });
 
@@ -47,6 +48,8 @@ test("screen lists the text, and says when the phone is in use", async () => {
   expect(out[0]).toBe('0.200 0.300 "Notes"');
   await main(["screen"], new FakePhone("inUse"));
   expect(out.at(-1)).toContain("every action will be refused");
+  await main(["screen"], new FakePhone("blank"));
+  expect(out.at(-1)).toBe("(no text on the screen)");
   const stopped = new FakePhone();
   stopped.isStopped = true;
   expect(await main(["screen"], stopped)).toBe(1);

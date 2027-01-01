@@ -37,7 +37,7 @@ export function isStopped(file = STOP_FILE): boolean {
 /** A lock that macOS drops by itself if we crash: only one process can listen on a port. */
 export function holdPort(port = PORT): (() => void) | null {
   try {
-    const server = Bun.listen({ hostname: "127.0.0.1", port, socket: { data() {} } });
+    const server = Bun.listen({ hostname: "127.0.0.1", port, exclusive: true, socket: { data() {} } });
     return () => server.stop(true);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EADDRINUSE") return null;

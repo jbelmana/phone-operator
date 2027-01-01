@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { decide, forLog, problemWith, type Action } from "../src/actions.ts";
 import { SCREENS } from "../src/fake-phone.ts";
-import { inUse, named, parseLines, shows } from "../src/screen.ts";
+import { named, parseLines, shows, unavailable } from "../src/screen.ts";
 
 const line = (text: string, x = 0.5, y = 0.5) => ({ text, x, y });
 const middle = { x: 0.5, y: 0.5 };
@@ -27,11 +27,12 @@ describe("reading the screen", () => {
     expect(named([line("Edit Done"), line("done")], "Done")).toEqual([line("done")]);
   });
 
-  test("knows when the phone is in use", () => {
-    expect(inUse([line("Your iPhone in Use right now")])).toBe("iphone in use");
-    expect(inUse([line("iPhone Camera in Use")])).toBe("camera in use");
-    expect(inUse([line("iPhone in"), line("Use")])).toBe("iphone in use");
-    expect(inUse([line("AirPods"), line("Connect")])).toBeNull();
+  test("knows when the phone is in use or locked", () => {
+    expect(unavailable([line("Your iPhone in Use right now")])).toBe("iphone in use");
+    expect(unavailable([line("iPhone Camera in Use")])).toBe("camera in use");
+    expect(unavailable([line("iPhone in"), line("Use")])).toBe("iphone in use");
+    expect(unavailable([line("AirPods"), line("Connect")])).toBeNull();
+    expect(unavailable([line("Unlock Your iPhone"), line("Connect")])).toBe("unlock your iphone");
   });
 });
 

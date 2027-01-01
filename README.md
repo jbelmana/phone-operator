@@ -1,10 +1,25 @@
 # phone-operator
 
+[![tests](https://github.com/jbelmana/phone-operator/actions/workflows/tests.yml/badge.svg)](https://github.com/jbelmana/phone-operator/actions/workflows/tests.yml)
+
 This lets an AI agent work an iPhone through the iPhone Mirroring app on a Mac. The agent reads the screen, picks one action, and runs a command such as `tap-text "Notes"`. Before anything is touched, the program reads the screen again. If the label the agent was going by is gone, the action is refused.
 
 I pulled it out of a private project of mine that works my own iPhone. In June 2026 one of its taps landed in an open chat, because the screen had changed after the AI looked at it. That's why the second look is there. The code here was rewritten so other people can read it. Built with Claude Code.
 
-**This version has not been run on a real phone yet.** The private one has. The tests use a pretend phone, and check which Mac commands would run without running them. Only the text reader, the lock, the log and the stop file are tested for real. Capturing the window, checking which app is in front, and sending taps and keys are not.
+## On a real phone
+
+<img src="docs/calculator.png" alt="Calculator on the phone showing 12+30 and 42" width="200" align="right">
+
+I ran it on my iPhone once, on 1 January 2027, with Claude Code choosing the commands. It went to the home screen, swiped to the App Library, opened Calculator, typed `12+30`, tapped `=` and went home. A tap meant for the earlier screen was refused.
+
+That run also showed two things the tests had missed:
+
+- The script that sends keys had a bug, so `home` and `type` didn't work at all. It's fixed.
+- Two taps on the App Library search box did nothing, though they were reported as done. "done" means the tap was sent, not that the phone did anything with it. That's why the agent reads the screen after every action. I don't know yet why that box ignores them.
+
+The phone being in use, the stop file, and a Mac screen to the left of the main one haven't been tried on the real thing. The tests cover them with a pretend phone.
+
+<br clear="right">
 
 ## Run it
 
@@ -31,7 +46,7 @@ Stop is hit while the agent is reading the screen
   refused: stopped
 ```
 
-The tests run with `bun run test`.
+The tests run with `bun run test`. They check which Mac commands would be run without running them. Only the text reader, the lock, the log and the stop file are tested for real, and the text reader only on a Mac.
 
 For a real phone you need a Mac with iPhone Mirroring set up and open, the Xcode command line tools, and [cliclick](https://github.com/BlueM/cliclick). macOS will ask for the Accessibility, Screen Recording and Automation permissions. An agent that can run commands can follow [SKILL.md](SKILL.md). If the agent runs its commands in a sandbox, these have to run outside it.
 
@@ -51,8 +66,8 @@ Every action goes through one function, `act` in [operator.ts](src/operator.ts):
 
 1. Is the stop file there? `bun phone stop` creates it, and nothing works until you delete it.
 2. Is another action running? An agent can run two commands at once, and the second would be acting on a screen the first is about to change.
-3. Read the text in the mirror window. Nothing readable, or an "iPhone in Use" message, means no.
-4. Is the label still there? `--seen` is a label from the screen the agent decided on. For `tap-text` the thing being tapped is checked too, and there has to be exactly one. `home` can go without a label, because it's the way out of any screen. The text reader sometimes misses a small label, so it looks twice before refusing.
+3. Read the text in the mirror window. Nothing readable, or a message that the phone is in use or locked, means no.
+4. Is the label still there? `--seen` is a label from the screen the agent decided on. For `tap-text` the thing being tapped is checked too, and there has to be exactly one. `home` can go without a label, because it's the way out of most screens. The text reader sometimes misses a small label, so it looks twice before refusing.
 5. Is the window still in the same place, and in front? Was stop hit in the meantime?
 6. Write to the log, then act. If the log can't be written, nothing happens. Typed text is logged only as a length, but labels are logged as they are.
 
@@ -68,14 +83,15 @@ The rules for steps 3 and 4 are plain functions in [actions.ts](src/actions.ts).
 
 ## What it does not do
 
-- There is still a gap. Reading the text in the picture takes up to half a second on my Mac, and the phone can change between that picture and the tap.
+- There is still a gap. Reading the text in the picture takes about half a second on my Mac, and the phone can change between that picture and the tap.
 - It checks that a label is there, not that the screen is the right one. "Done" is on a lot of screens, so the agent has to pick a good label.
 - It doesn't judge the action. If the agent decides to tap "Delete" and that label is on the screen, it gets tapped.
 - It can't stop an agent that goes around it. An agent with a shell can delete the stop file or move the mouse itself. It is only there for mistakes.
 - Text on the phone can try to trick the agent. SKILL.md tells it not to listen, and nothing enforces that.
 - It looks at the mirror window alone, so it can't see a notification or panel floating over it. That would take the tap.
-- Every command brings the mirror to the front, even one that ends up refused. If you are typing in another app at that moment, the keys go to the phone.
-- It only types plain English keyboard characters, and it only knows the "in use" messages in English. A chat that contains the words "iPhone in use" is refused too.
+- Every command that looks at the screen brings the mirror to the front first, even if it is then refused. If you are typing in another app at that moment, the keys go to the phone.
+- A screen with no text, such as a full-screen photo, refuses everything, even `home`.
+- It only types plain English keyboard characters, and it only knows the "in use" and "unlock" messages in English. A chat that contains the words "iPhone in use" is refused too.
 
 ## Licence
 

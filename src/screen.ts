@@ -7,8 +7,8 @@ export interface Line {
   y: number;
 }
 
-/** What the mirror shows while someone is using the phone. */
-const IN_USE = ["iphone in use", "camera in use"];
+/** What the mirror shows when the phone can't be worked from here. */
+const UNAVAILABLE = ["iphone in use", "camera in use", "unlock your iphone"];
 
 const clean = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -29,10 +29,10 @@ export function isFraction(n: unknown): n is number {
   return typeof n === "number" && n >= 0 && n <= 1;
 }
 
-/** The "in use" message on screen, if there is one. */
-export function inUse(lines: Line[]): string | null {
+/** The message saying the phone is in use or locked, if it is on screen. */
+export function unavailable(lines: Line[]): string | null {
   const everything = clean(lines.map((line) => line.text).join(" ")); // the message can be split over lines
-  return IN_USE.find((phrase) => everything.includes(phrase)) ?? null;
+  return UNAVAILABLE.find((phrase) => everything.includes(phrase)) ?? null;
 }
 
 /** Is this label on screen as whole words? "Note" is not found in "Notes". */
